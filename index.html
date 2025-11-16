@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NSH Landscaping 3D Immersive</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  body, html { margin:0; padding:0; font-family:'Roboto', sans-serif; overflow:hidden; }
+  header {
+    position: absolute; top:0; left:0; width:100%; display:flex; justify-content:space-between; align-items:center;
+    background: rgba(44,110,73,0.8); color:white; padding:1rem 2rem; z-index:10;
+  }
+  .logo-circle { width:50px; height:50px; border-radius:50%; background:#a4d4a5; display:flex; justify-content:center; align-items:center;
+                 font-weight:bold; font-size:1.5rem; margin-right:1rem; color:#2c6e49; box-shadow:0 5px 15px rgba(0,0,0,0.3);}
+  nav a { color:white; margin-left:2rem; text-decoration:none; font-weight:bold; transition:0.3s; }
+  nav a:hover { color:#a4d4a5; }
+  #infoPanel {
+    position:absolute; top:80px; right:20px; background: rgba(255,255,255,0.9); padding:1rem; border-radius:10px; max-width:250px;
+    display:none; font-size:0.9rem;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div style="display:flex; align-items:center;">
+    <div class="logo-circle">NSH</div>
+    <h1>NSH Landscaping</h1>
+  </div>
+  <nav>
+    <a href="#services">Services</a>
+    <a href="#about">About</a>
+    <a href="#contact">Contact</a>
+  </nav>
+</header>
+
+<div id="infoPanel"></div>
+<canvas id="three-canvas"></canvas>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/examples/js/loaders/GLTFLoader.js"></script>
+
+<script>
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xa4d4a5);
+
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 1000);
+  camera.position.set(0, 5, 15);
+
+  const renderer = new THREE.WebGLRenderer({canvas:document.getElementById('three-canvas'), antialias:true});
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+
+  // Lights
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+  scene.add(ambientLight);
+  const sun = new THREE.DirectionalLight(0xffffff, 1);
+  sun.position.set(20,20,20);
+  sun.castShadow = true;
+  scene.add(sun);
+
+  // Ground
+  const groundMat = new THREE.MeshStandardMaterial({color:0x88c999});
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(50,50), groundMat);
+  ground.rotation.x = -Math.PI/2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // Loaders
+  const loader = new THREE.GLTFLoader();
+  const objects = [];
+
+  // Placeholder 3D Tree
+  function createTree(x, z) {
+    const geometry = new THREE.ConeGeometry(0.5, 2, 8);
+    const material = new THREE.MeshStandardMaterial({color:0x2c6e49});
+    const tree = new THREE.Mesh(geometry, material);
+    tree.position.set(x,1,z);
+    tree.castShadow = true;
+    tree.userData = {info: "Beautiful Tree: We plant trees to make your garden lively!"};
+    scene.add(tree);
+    objects.push(tree);
+  }
+
+  // Placeholder shrubs
+  function createShrub(x, z) {
+    const geometry = new THREE.SphereGeometry(0.5, 16, 16);
+    const material = new THREE.MeshStandardMaterial({color:0x14663f});
+    const shrub = new THREE.Mesh(geometry, material);
+    shrub.position.set(x,0.5,z);
+    shrub.castShadow = true;
+    shrub.userData = {info: "Lush Shrub: Perfect for borders and decorative landscaping."};
+    scene.add(shrub);
+    objects.push(shrub);
+  }
+
+  // Water Fountain
+  function createFountain(x, z) {
+    const geometry = new THREE.CylinderGeometry(0.5, 0.5, 1, 32);
+    const material = new THREE.MeshStandardMaterial({color:0x1e90ff});
+    const fountain = new THREE.Mesh(geometry, material);
+    fountain.position.set(x,0.5,z);
+    fountain.userData = {info: "Water Fountain: Adds elegance and tranquility to your garden."};
+    scene.add(fountain);
+    objects.push(fountain);
+    return fountain;
+  }
+
+  // Generate objects
+  for(let i=0;i<10;i++) createTree(Math.random()*20-10, Math.random()*20-10);
+  for(let i=0;i<8;i++) createShrub(Math.random()*20-10, Math.random()*20-10);
+  const fountain = createFountain(0,0);
+
+  // Animate Fountain Water
+  let fountainPulse = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+
+    fountainPulse += 0.05;
+    fountain.scale.y = 1 + Math.sin(fountainPulse)*0.2;
+
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  // Raycaster for click interactions
+  const raycaster = new THREE.Raycaster();
+  const mouse = new THREE.Vector2();
+  const infoPanel = document.getElementById('infoPanel');
+
+  window.addEventListener('click', (event)=>{
+    mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+    mouse.y = - (event.clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(mouse, camera);
+    const intersects = raycaster.intersectObjects(objects);
+    if(intersects.length>0){
+      infoPanel.style.display = 'block';
+      infoPanel.style.left = event.clientX + 'px';
+      infoPanel.style.top = event.clientY + 'px';
+      infoPanel.innerHTML = intersects[0].object.userData.info;
+    } else infoPanel.style.display = 'none';
+  });
+
+  window.addEventListener('resize', ()=>{
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+</script>
+</body>
+</html>
